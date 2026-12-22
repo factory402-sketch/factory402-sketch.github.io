@@ -288,6 +288,9 @@ figcaption{ font-family:var(--sans); font-size:11px; color:var(--faint); text-al
 
 .scrim{ position:absolute; inset:0; z-index:35; display:none; background:rgba(20,12,6,.18); }
 .scrim.on{ display:block; }
+/* ---------- 이어서 읽기 버튼 폭 고정(긴 제목이 모바일에서 넘치지 않게) ---------- */
+.resume{ width:calc(100% - 44px); max-width:calc(100% - 44px); overflow:hidden; }
+
 /* ---------- 최신 페이지 새로고침 (미니앱 동기화 영역과 같은 디자인) ---------- */
 .syncwrap{ padding:14px 22px 2px; }
 .syncbtn{ width:100%; min-height:54px; display:flex; align-items:center; gap:12px; text-align:left;
