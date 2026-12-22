@@ -5927,6 +5927,10 @@ async function refreshLatest() {
     const res = await fetch(u.pathname + u.search, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     if (b) b.textContent = '최신 상태예요 · 새로 불러옵니다';
+    try {
+      const scr = document.querySelector('.screen.on');
+      sessionStorage.setItem('scrap_refresh_screen', scr ? scr.id : 'cover');
+    } catch (e2) {}
     setTimeout(() => { location.replace(u.toString()); }, 300);
   } catch (err) {
     refreshing = false;
@@ -5955,7 +5959,9 @@ updateStats();
 syncBars();
 renderTOC();
 refreshIdleUI();
-if (!openFromHash()) show('cover');
+let restoredScreen = false;
+try { const rs = sessionStorage.getItem('scrap_refresh_screen'); if (rs) { sessionStorage.removeItem('scrap_refresh_screen'); if (rs === 'toc' || rs === 'cover') { show(rs); restoredScreen = true; } } } catch (e) {}
+if (!restoredScreen && !openFromHash()) show('cover');
 </script>
 </body>
 </html>
