@@ -37,15 +37,29 @@ const BrewImport=(()=>{
  function convert(r,settings){
   const plan=sourcePlan(r),{dose,water,amounts,temps,times,finish}=plan;
   if(amounts.length>6)throw Error('xBloom은 현재 최대 6회까지만 지원합니다.');
-  if(r.profile==='ultra')throw Error('울트라 라이트 원본 96~98°C는 현재 95°C 한도 초과로 변환이 제한됩니다.');
+  const ultra=r.profile==='ultra',adjustments=[];
+  if(ultra){if(String(settings.missingTemp??'').trim()==='')throw Error('울트라 라이트 원본 96~98°C 대신 사용할 40~95°C 온도를 입력하세요.');integer(Number(settings.missingTemp),40,95,'변경 온도');adjustments.push('원본 96~98°C → xBloom '+Number(settings.missingTemp)+'°C (전체 회차)');}
   if(r.manual||['스위치 닫','밸브를 닫','스위치를 닫','스위치 3단','침지/투과','밸브 조작'].some(x=>String(r.memo||'').slice(0,300).includes(x)))throw Error('밸브 전환 등 수동 조작 레시피는 자동 변환하지 않습니다.');
   if([dose,water,...amounts].some(x=>Math.abs(x-Math.round(x))>1e-7))throw Error('소수 g/ml 단위는 현재 지원하지 않습니다.');
   let flow=Number(settings.flow);if(!Number.isFinite(flow)||flow<3||flow>3.5)throw Error('유량 3.0~3.5 ml/s');
   if(!['center','spiral','ring'].includes(settings.pattern))throw Error('푸어 패턴 확인');
-  let pours=amounts.map((ml,i)=>{let temp=temps[i];if(temp===null){if(String(settings.missingTemp??'').trim()==='')throw Error('원본에 없는 온도 보완값을 입력하세요.');temp=Number(settings.missingTemp)}
+  let pours=amounts.map((ml,i)=>{let temp=ultra?Number(settings.missingTemp):temps[i];if(temp===null){if(String(settings.missingTemp??'').trim()==='')throw Error('원본에 없는 온도 보완값을 입력하세요.');temp=Number(settings.missingTemp)}
    integer(temp,40,95,'온도');let gap=(times[i+1]??finish)-times[i],wait=gap-ml/flow;if(wait<-.00001)throw Error((i+1)+'차 원본 시간 간격이 유량 대비 부족합니다. 레시피를 수동 조정하세요.');
    let pause=Math.max(0,Math.floor(wait+.5));integer(pause,0,120,'대기');return {ml:Math.round(ml),temp,pause,pattern:settings.pattern}});
-  return Proto.valid({name:r.name.slice(0,70),dose:Math.round(dose),grind:integer(Number(settings.grind),1,80,'분쇄도'),rpm:integer(Number(settings.rpm),60,120,'RPM'),flow,pours});
+  const recipe={name:r.name.slice(0,70),dose:Math.round(dose),grind:integer(Number(settings.grind),1,80,'분쇄도'),rpm:integer(Number(settings.rpm),60,120,'RPM'),flow,pours};
+  let result;try{result=Proto.valid(recipe)}catch(e){
+   if(e.message!=='기기가 정확히 표현할 수 없는 비율입니다')throw e;
+   // The machine encodes total as dose × a 0.1 ratio. Try only a one-ml
+   // change to the last pour, visible in preview; never mutate the source.
+   for(const delta of [-1,1]){
+    let last=pours.length-1,ml=pours[last].ml+delta,gap=finish-times[last],wait=gap-ml/flow;
+    if(ml<1||ml>200||wait<0)continue;
+    let adjusted=pours.map((p,i)=>i===last?{...p,ml,pause:Math.floor(wait+.5)}:p);
+    try{result=Proto.valid({...recipe,pours:adjusted});adjustments.push('총 물량 '+water+' → '+result.total+'ml (기기 비율 단위, 마지막 회차 '+pours[last].ml+' → '+ml+'ml)');break}catch{}
+   }
+   if(!result)throw e;
+  }
+  return {...result,adjustments};
  }
  return {parse,convert,sourcePlan};
 })();
