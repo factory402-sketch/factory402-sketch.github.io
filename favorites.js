@@ -114,6 +114,18 @@
     $('favoritesDialog').close();
     $('start').focus();
   }
+  function openXBloom(recipe) {
+    if (!valid(recipe)) return message('레시피 설정을 확인해 주세요.');
+    const timer = window.getBrewTimerSnapshot?.();
+    if ($('coffee').disabled || timer?.status === 'running' || timer?.status === 'paused') {
+      message('수동 추출 타이머를 초기화한 뒤 xBloom을 열어 주세요.'); return;
+    }
+    const share = new URL(RecipeLink.make(recipe));
+    // Preserve the original conversion data and flag manual valve-based recipes.
+    const data = JSON.parse(decodeURIComponent(share.hash.slice(8)));
+    if (recipe.manual || /밸브를 닫|밸브 조작|스위치를 닫|스위치 닫|스위치 3단|침지\/투과/.test(String(recipe.guide||'')+' '+String(recipe.memo||''))) data.manual=true;
+    location.assign('./xbloom/#recipe='+encodeURIComponent(JSON.stringify(data)));
+  }
   function button(label, action) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; b.onclick = action; return b;
@@ -146,6 +158,7 @@
       row.append(guide);
     }
     controls.append(button('적용', () => apply(recipe)));
+    const xb = button('xBloom 추출', () => openXBloom(recipe)); xb.className='xbloom-recipe-button'; controls.append(xb);
     controls.append(button('레시피 QR', () => showRecipeQR(recipe, message)));
     if (personal) {
       controls.append(button('공유', () => share(recipe)));
@@ -318,7 +331,8 @@
       const row = card(recipe, false);
       row.lastElementChild.replaceChildren(
         button('내 즐겨찾기에 저장', () => saveReceived(recipe)),
-        button('바로 적용', () => apply(recipe))
+        button('바로 적용', () => apply(recipe)),
+        button('xBloom 추출', () => openXBloom(recipe))
       );
       if (recipe.grind) row.lastElementChild.append(button('내 원두와 비교', () => {
         apply(recipe);
@@ -488,6 +502,7 @@
     feedback('');
     showRecipeQR(recipe, feedback);
   };
+  $('openXBloomCurrent').onclick = () => openXBloom(currentRecipe(appliedName || '현재 추출 레시피'));
   $('shareCurrent').onclick = () => {
     const recipe = currentRecipe(appliedName || '내 추출 레시피');
     const feedback = $('currentShareFeedback');
